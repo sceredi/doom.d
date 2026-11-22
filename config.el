@@ -52,6 +52,9 @@
                                   ("~/probe/" . 2)
                                   "~/exercism/"))
 
+;; Disable autopair
+(remove-hook 'doom-first-buffer-hook #'smartparens-global-mode)
+
 ;; Accept suggestion with ctrl+y
 (after! company
   (map! :map company-active-map
