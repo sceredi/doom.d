@@ -33,7 +33,7 @@
 ;; available. You can either set `doom-theme' or manually load a theme with the
 ;; `load-theme' function. This is the default:
 (setq doom-theme 'doom-one)
-(setq doom-font '"Iosevka 25")
+(setq doom-font '"Iosevka 20")
 
 ;; This determines the style of line numbers in effect. If set to `nil', line
 ;; numbers are disabled. For relative line numbers, set this to `relative'.
@@ -44,6 +44,8 @@
 (setq org-directory "~/Documents/notes/")
 
 (setq org-agenda-files '("~/Documents/notes/"))
+
+(setq org-log-done t)
 
 (setq
  default-directory "~"
@@ -126,6 +128,122 @@
 
 (after! evil-snipe
   (evil-snipe-mode -1))
+
+;; Evil keybindings for kubernetes-el buffers.
+(use-package! kubernetes-evil
+  :after kubernetes)
+
+;;
+;;; OpenCode
+
+(defcustom my/opencode-projects-dir
+  (or (car projectile-project-search-path) "~/projects/")
+  "Directory `my/opencode-toggle-projects' starts OpenCode in."
+  :type 'directory
+  :group 'doom)
+
+(defun my/opencode--buffer-name (dir)
+  "Return the OpenCode buffer name for DIR."
+  (format "*opencode:%s*"
+          (directory-file-name (abbreviate-file-name dir))))
+
+(defun my/opencode--here-dir ()
+  "Return the directory `my/opencode-toggle' should use.
+Projects take precedence over Org buffers."
+  (cond
+   ((doom-project-root))
+   ((derived-mode-p 'org-mode)
+    (or (and buffer-file-name (file-name-directory buffer-file-name))
+        (bound-and-true-p org-directory)
+        default-directory))
+   (t (user-error "OpenCode: not in a project or an Org buffer"))))
+
+(defun my/opencode--live-p (buffer)
+  "Return non-nil if BUFFER has a live OpenCode process."
+  (and (buffer-live-p buffer)
+       (process-live-p (get-buffer-process buffer))))
+
+(defun my/opencode--start (dir &optional force)
+  "Start or reuse an OpenCode session in DIR.
+With FORCE, kill any existing session for DIR first."
+  (let* ((dir (file-name-as-directory (expand-file-name dir)))
+         (name (my/opencode--buffer-name dir))
+         (buffer (get-buffer name)))
+    (when (and buffer (or force (not (my/opencode--live-p buffer))))
+      (when (process-live-p (get-buffer-process buffer))
+        (delete-process (get-buffer-process buffer)))
+      (kill-buffer buffer)
+      (setq buffer nil))
+    (unless (my/opencode--live-p buffer)
+      (unless (file-directory-p dir)
+        (user-error "OpenCode: directory does not exist: %s" dir))
+      (require 'vterm)
+      (let ((vterm-buffer-name name)
+            (vterm-shell (or (executable-find "opencode")
+                             (user-error "OpenCode: `opencode' executable not found")))
+            (vterm-kill-buffer-on-exit nil)
+            (default-directory dir))
+        ;; `vterm' displays the buffer; keep that out of the caller's window
+        ;; layout, which `my/opencode--show' handles explicitly.
+        (save-window-excursion
+          (vterm))))
+    (get-buffer name)))
+
+(defun my/opencode--show (buffer)
+  "Show BUFFER in a full-frame window."
+  (let ((window (selected-window)))
+    (when (window-dedicated-p window)
+      (set-window-dedicated-p window nil))
+    (switch-to-buffer buffer)
+    (delete-other-windows)
+    (set-window-parameter (selected-window) 'my/opencode buffer)))
+
+(defun my/opencode--hide (window)
+  "Hide WINDOW and restore the layout from before OpenCode was shown."
+  (let ((wconf (frame-parameter nil 'my/opencode-wconf)))
+    (set-frame-parameter nil 'my/opencode-wconf nil)
+    (if (window-configuration-p wconf)
+        (set-window-configuration wconf)
+      (when (window-live-p window)
+        (with-selected-window window
+          (switch-to-buffer (other-buffer (current-buffer) t)))
+        (when (not (one-window-p))
+          (delete-window window))))))
+
+(defun my/opencode--toggle (dir &optional force)
+  "Toggle an OpenCode session in DIR.
+With FORCE, restart the session."
+  (let* ((buffer (my/opencode--start dir force))
+         (window (get-window-with-predicate
+                  (lambda (win) (window-parameter win 'my/opencode))
+                  nil (selected-frame))))
+    (cond
+     ((and window (eq (window-parameter window 'my/opencode) buffer))
+      (my/opencode--hide window))
+     (window
+      (with-selected-window window
+        (switch-to-buffer buffer)
+        (set-window-parameter window 'my/opencode buffer)))
+     (t
+      (set-frame-parameter nil 'my/opencode-wconf
+                           (current-window-configuration))
+      (my/opencode--show buffer)))))
+
+(defun my/opencode-toggle (&optional force)
+  "Toggle OpenCode for the current project or Org buffer.
+With prefix argument FORCE, restart the session."
+  (interactive "P")
+  (my/opencode--toggle (my/opencode--here-dir) force))
+
+(defun my/opencode-toggle-projects (&optional force)
+  "Toggle OpenCode in `my/opencode-projects-dir'.
+With prefix argument FORCE, restart the session."
+  (interactive "P")
+  (my/opencode--toggle my/opencode-projects-dir force))
+
+(map! :leader
+      :desc "OpenCode here"           "o l" #'my/opencode-toggle
+      :desc "OpenCode in ~/projects"  "o L" #'my/opencode-toggle-projects)
 
 ;; Whenever you reconfigure a package, make sure to wrap your config in an
 ;; `after!' block, otherwise Doom's defaults may override your settings. E.g.

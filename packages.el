@@ -56,3 +56,13 @@
 (package! org-roam-ui)
 (package! websocket)
 (package! dtrt-indent)
+
+;; Kubernetes tooling. kubernetes-el was compromised in March 2026, so pin it
+;; to a commit after the incident. `magit-popup' is a dependency of kubernetes.
+(package! magit-popup)
+(package! kubernetes
+  :pin "c3b125d8118b3ade66a35602ac24d92ecd1f7057")
+(package! kubernetes-evil
+  :pin "c3b125d8118b3ade66a35602ac24d92ecd1f7057")
+(package! k8s-mode
+  :pin "39a189d1e030aa108e90a82fd40f0042b1e69b21")
