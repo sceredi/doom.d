@@ -41,16 +41,14 @@
 
 ;; If you use `org' and don't want your org files in the default location below,
 ;; change `org-directory'. It must be set before org loads!
-(setq org-directory "~/notes/")
+(setq org-directory "~/Documents/notes/")
 
-(setq org-agenda-files '("~/notes/"))
+(setq org-agenda-files '("~/Documents/notes/"))
 
 (setq
  default-directory "~"
  projectile-project-search-path '(
-                                  "~/projects/"
-                                  ("~/probe/" . 2)
-                                  "~/exercism/"))
+                                  "~/projects/"))
 
 ;; Disable autopair
 (remove-hook 'doom-first-buffer-hook #'smartparens-global-mode)
@@ -72,32 +70,17 @@
   (setq dtrt-indent-verbosity 0          ; no messages
         dtrt-indent-max-lines 2000))
 
-;; PDFs visited in Org-mode are opened in Okular (and not in the default choice) https://stackoverflow.com/a/8836108/789593
-(add-hook 'org-mode-hook
-          '(lambda ()
-             (delete '("\\.pdf\\'" . default) org-file-apps)
-             (add-to-list 'org-file-apps '("\\.pdf\\'" . "okular %s"))))
-
 (setq org-roam-node-display-template "${tags:20} ${title:100}")
 (use-package org-roam
   :ensure t
   :init
   (setq org-roam-v2-ack t)
   :custom
-  (org-roam-directory "~/notes/RoamNotes")
+  (org-roam-directory "~/Documents/RoamNotes")
   (org-roam-capture-templates
    '(
      ("d" "default" plain
       "%?"
-      :if-new (file+head "%<%Y%m%d%H%M%S>-${slug}.org" "#+title: ${title}\n")
-      :unnarrowed t)
-     ("s" "uni standard notes" plain (file "~/notes/RoamNotes/Templates/UniNoteTemplate.org")
-      :if-new (file+head "%<%Y%m%d%H%M%S>-${slug}.org" "#+title: ${title}\n")
-      :unnarrowed t)
-     ("c" "course notes" plain (file "~/notes/RoamNotes/Templates/UniCourseNoteTemplate.org")
-      :if-new (file+head "%<%Y%m%d%H%M%S>-${slug}.org" "#+title: ${title}\n")
-      :unnarrowed t)
-     ("p" "project notes" plain (file "~/notes/RoamNotes/Templates/ProjectNoteTemplate.org")
       :if-new (file+head "%<%Y%m%d%H%M%S>-${slug}.org" "#+title: ${title}\n")
       :unnarrowed t)
      )
@@ -143,9 +126,6 @@
 
 (after! evil-snipe
   (evil-snipe-mode -1))
-
-;; (after! solaire-mode
-;;   (solaire-global-mode -1))
 
 ;; Whenever you reconfigure a package, make sure to wrap your config in an
 ;; `after!' block, otherwise Doom's defaults may override your settings. E.g.
